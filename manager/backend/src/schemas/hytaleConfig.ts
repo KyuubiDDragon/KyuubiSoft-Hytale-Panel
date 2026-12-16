@@ -1,5 +1,5 @@
 /**
- * Schema for the Hytale 0.7 server's config.json.
+ * Schema for the Hytale 0.7/0.8 server's config.json.
  *
  * Only what keeps the server from starting is an error: a known field with
  * the wrong type, an enum value the server does not know, a count below the
@@ -74,6 +74,33 @@ const BackupSchema = z
   })
   .passthrough();
 
+// New in 0.8.0. Values out of range are not fatal: the server logs a warning
+// and uses its default (see configWarnings).
+const SchedulerSchema = z
+  .object({
+    MaxThreads: int32().optional(),
+  })
+  .passthrough();
+
+export const WORK_POOL_BANDS = ['Urgent', 'High', 'Normal', 'Low'] as const;
+
+const WorkPoolSchema = z
+  .object({
+    MaxThreads: int32().optional(),
+    BandShares: z.record(z.string(), z.number()).optional(),
+    BucketWeights: z.record(z.string(), z.number()).optional(),
+  })
+  .passthrough();
+
+/** Scheduler.MaxThreads: 1..256, read at start. */
+export const SCHEDULER_MAX_THREADS = 256;
+/** HytaleGenerator settings removed in 0.8.0 (use WorkPool or ConcurrencyOverride). */
+const REMOVED_GENERATOR_KEYS = [
+  'LowPriorityConcurrency',
+  'NormalPriorityConcurrency',
+  'HighPriorityConcurrency',
+] as const;
+
 export const HytaleConfigSchema = z
   .object({
     Version: int32().optional(),
@@ -99,6 +126,8 @@ export const HytaleConfigSchema = z
     Update: UpdateSchema.optional(),
     Backup: BackupSchema.optional(),
     WorldMap: anyObject().optional(),
+    Scheduler: SchedulerSchema.optional(),
+    WorkPool: WorkPoolSchema.optional(),
     // Error reporting target: missing = the game's default, "" = off.
     SentryDsn: z.string().optional(),
     FallbackServer: z
@@ -147,7 +176,64 @@ function configWarnings(raw: Record<string, unknown>): string[] {
   for (const key of LEGACY_SERVER_KEYS) {
     if (key in raw) warnings.push(`${key}: not a server setting; the server ignores it`);
   }
+  warnings.push(...workerWarnings(raw));
+  for (const path of findKeys(raw, REMOVED_GENERATOR_KEYS)) {
+    warnings.push(
+      `${path}: removed in Hytale 0.8.0 and ignored; use WorkPool or ConcurrencyOverride instead`,
+    );
+  }
   return warnings;
+}
+
+function outOfRange(value: unknown, min: number, max: number): boolean {
+  return typeof value === 'number' && (value < min || value > max);
+}
+
+/** Values the 0.8.0 server replaces with its default (it logs the same warning). */
+function workerWarnings(raw: Record<string, unknown>): string[] {
+  const warnings: string[] = [];
+  const scheduler = raw.Scheduler;
+  if (isJsonObject(scheduler) && outOfRange(scheduler.MaxThreads, 1, SCHEDULER_MAX_THREADS)) {
+    warnings.push(
+      `Scheduler.MaxThreads: must be 1-${SCHEDULER_MAX_THREADS}; the server uses its default`,
+    );
+  }
+  const pool = raw.WorkPool;
+  if (!isJsonObject(pool)) return warnings;
+  if (outOfRange(pool.MaxThreads, 1, INT32_MAX)) {
+    warnings.push('WorkPool.MaxThreads: must be at least 1; the server uses its default');
+  }
+  if (isJsonObject(pool.BandShares)) {
+    for (const [band, share] of Object.entries(pool.BandShares)) {
+      if (!WORK_POOL_BANDS.includes(band as (typeof WORK_POOL_BANDS)[number])) {
+        warnings.push(`WorkPool.BandShares.${band}: not a band (${WORK_POOL_BANDS.join(', ')})`);
+      } else if (outOfRange(share, 0.01, 1)) {
+        warnings.push(`WorkPool.BandShares.${band}: must be 0.01-1; the server uses its default`);
+      }
+    }
+  }
+  if (isJsonObject(pool.BucketWeights)) {
+    for (const [bucket, weight] of Object.entries(pool.BucketWeights)) {
+      if (outOfRange(weight, 0.01, 100)) {
+        warnings.push(
+          `WorkPool.BucketWeights.${bucket}: must be 0.01-100; the server uses its default`,
+        );
+      }
+    }
+  }
+  return warnings;
+}
+
+/** Dotted paths of every occurrence of `keys` in a JSON value (bounded depth). */
+function findKeys(value: unknown, keys: readonly string[], prefix = '', depth = 0): string[] {
+  if (depth > 8 || !isJsonObject(value)) return [];
+  const found: string[] = [];
+  for (const [key, child] of Object.entries(value)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (keys.includes(key)) found.push(path);
+    found.push(...findKeys(child, keys, path, depth + 1));
+  }
+  return found;
 }
 
 export function parseHytaleConfig(raw: unknown): HytaleConfigParseResult {

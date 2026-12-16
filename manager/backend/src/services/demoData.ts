@@ -1018,7 +1018,7 @@ export function getDemoVersionInfo() {
   return {
     serverVersion: '1.0.0-demo',
     panelVersion: '2.1.1',
-    pluginVersion: '2.1.1',
+    pluginVersion: '2.1.2',
     patchline: 'release',
   };
 }
@@ -1031,7 +1031,7 @@ export function getDemoPluginUpdateStatus() {
   return {
     available: true,
     currentVersion: '2.1.0',
-    latestVersion: '2.1.1',
+    latestVersion: '2.1.2',
     changelog: 'Player actions (heal, respawn, clear inventory) use the Hytale 0.7 syntax.',
   };
 }
@@ -1042,7 +1042,7 @@ export function getDemoPluginUpdateStatus() {
 
 export function getDemoNewFeatures() {
   return {
-    version: '2.1.1',
+    version: '2.1.2',
     features: [
       {
         title: 'Demo Mode',

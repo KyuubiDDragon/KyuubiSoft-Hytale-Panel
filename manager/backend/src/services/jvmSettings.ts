@@ -40,8 +40,8 @@ const VALIDATION_VALUE =
   /^(?:PHYSICS|BLOCKS|BLOCK_STATES|ENTITIES|BLOCK_FILLER)(?:,(?:PHYSICS|BLOCKS|BLOCK_STATES|ENTITIES|BLOCK_FILLER))*$/;
 
 /**
- * Every option of `java -jar HytaleServer.jar --help` (Hytale 0.7.3). Re-check
- * this list when a server update adds or removes options.
+ * Every option of `java -jar HytaleServer.jar --help` (Hytale 0.8.0, same set
+ * as 0.7.3). Re-check this list when a server update adds or removes options.
  */
 export const HYTALE_SERVER_OPTIONS: Readonly<Record<string, ServerOption>> = {
   'accept-early-plugins': { kind: 'flag', policy: 'managed' },
@@ -83,6 +83,8 @@ export const HYTALE_SERVER_OPTIONS: Readonly<Record<string, ServerOption>> = {
   'session-token': { kind: 'value', policy: 'blocked' },
   'shutdown-after-validate': { kind: 'flag', policy: 'blocked' },
   singleplayer: { kind: 'flag', policy: 'blocked' },
+  // QUICHE is the default since 0.8.0; QUIC is the deprecated Netty transport
+  // (removed in 0.9.0, see usesNettyTransport).
   transport: { kind: 'value', policy: 'allowed', value: /^(?:QUIC|QUICHE)$/ },
   universe: { kind: 'value', policy: 'managed' },
   'validate-assets': { kind: 'flag', policy: 'allowed' },
@@ -174,6 +176,24 @@ export function validateExtraServerArgs(args: string): ValidationResult {
     }
   }
   return { ok: true };
+}
+
+/**
+ * Do the extra server arguments pick the Netty transport (`--transport QUIC`)?
+ * Hytale 0.8.0 starts on quiche by default, logs a warning for Netty and
+ * removes it in 0.9.0, when such arguments stop the server from starting.
+ */
+export function usesNettyTransport(args: string): boolean {
+  const tokens = tokenize(args);
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    let value: string | undefined;
+    if (token.startsWith('--transport=')) value = token.slice('--transport='.length);
+    else if (token === '--transport' || token === '-t') value = tokens[++i];
+    else if (/^-t./.test(token)) value = token.slice(2);
+    if (value === 'QUIC') return true;
+  }
+  return false;
 }
 
 // -XX flags (with or without +/- or =value) that are refused by name: they load

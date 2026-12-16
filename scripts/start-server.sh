@@ -8,6 +8,19 @@
 # EXTRA_SERVER_ARGS, EXTRA_JAVA_ARGS) and -n "${VAR:-}" idioms add noise.
 set -o pipefail
 
+# ------------------------------------------------------------
+# Hytale launcher marker
+# ------------------------------------------------------------
+# Since Hytale 0.8.0 the server only applies updates automatically (Update.
+# AutoApplyMode WhenEmpty/Scheduled) when it was started by a launcher script:
+# ../start.sh must carry the version line below, and the server's parent
+# process must have been started as that start.sh. The entrypoint links
+# /opt/hytale/start.sh to this script and runs it under that name. With the
+# marker, `/update setup` also leaves this script in place instead of saving
+# the official launcher next to it. This script does what the launcher does
+# (applies staged updates before every start, restarts on exit code 8).
+# hytale-launcher-version: 1
+
 cd /opt/hytale/server || exit 1
 
 # ------------------------------------------------------------
@@ -456,6 +469,13 @@ if [ -n "${PANEL_EXTRA_SERVER_ARGS}" ]; then
         echo "[WARN] Ignoring the server arguments from the panel: ${REASON}"
         echo "[WARN] Correct them in the panel (Settings -> Server Memory & JVM)."
     fi
+fi
+
+# Hytale 0.8.0 starts on quiche; "--transport QUIC" selects the deprecated
+# Netty transport, which 0.9.0 removes (the server then refuses to start).
+if panel_uses_netty_transport "${SERVER_ARGS[@]}"; then
+    echo "[WARN] The server arguments select the Netty transport (--transport QUIC)."
+    echo "[WARN] It is deprecated since Hytale 0.8.0 and removed in 0.9.0; drop the option to use quiche."
 fi
 # -Xlog files go to logs/ (the only place the panel allows); Java does not
 # create the folder, and the server only does so after Java has started.

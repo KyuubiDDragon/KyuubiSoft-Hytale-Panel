@@ -8,6 +8,16 @@ REST API and WebSocket plugin for KyuubiSoft Panel - provides accurate player da
 > before each server start, so panel users don't have to do anything. See
 > [Upgrading from 1.4.x](#upgrading-from-14x) if you call the API yourself.
 
+## What's new in 2.1.2
+
+- **Runs on Hytale 0.8.0:** the manifest now targets `>=0.7.0 <0.9.0`. 2.1.1
+  declared `0.7.0` (`>=0.7.0 <0.8.0`), which a 0.8.0 server reports as
+  incompatible. Built and checked against the 0.8.0 `HytaleServer.jar`; none
+  of the APIs removed in 0.8.0 were used.
+- **Before 0.9.0:** the plugin's HTTP server uses the Netty classes bundled
+  with the server jar. Hytale removes its Netty transport in 0.9.0; if Netty
+  leaves the jar with it, the plugin has to bring its own copy.
+
 ## What's new in 2.1.1
 
 - **Player actions with the Hytale 0.7 syntax:** heal restores health and
@@ -468,7 +478,7 @@ config file.
 ## Installation
 
 1. Build the plugin (see below).
-2. Copy `build/libs/KyuubiSoftAPI-2.1.1.jar` to your server's `mods/` folder
+2. Copy `build/libs/KyuubiSoftAPI-2.1.2.jar` to your server's `mods/` folder
    (the KyuubiSoft Panel bundles this jar and can install it for you).
 3. Put a token into the config (the panel does this for you) and restart the server.
 4. API will be available at `http://localhost:18085`
@@ -490,22 +500,24 @@ cd plugins/kyuubisoft-api
 gradle jar          # if Gradle is installed
 ```
 
-Or with the JDK only (Java 21+):
+Or with the JDK only (JDK 25 for a 0.8 server jar):
 
 ```bash
 cd plugins/kyuubisoft-api
 javac --release 21 -encoding UTF-8 -cp lib/HytaleServer.jar -d build/classes \
     $(find src/main/java -name '*.java')
 cp src/main/resources/manifest.json build/classes/
-jar --create --file build/libs/KyuubiSoftAPI-2.1.1.jar -C build/classes .
+jar --create --file build/libs/KyuubiSoftAPI-2.1.2.jar -C build/classes .
 ```
 
-Output: `build/libs/KyuubiSoftAPI-2.1.1.jar`. `gradle assemble` (or
-`gradle panelApiJar`) also writes `build/libs/KyuubiSoftAPI-panel-api-2.1.1.jar`,
+Output: `build/libs/KyuubiSoftAPI-2.1.2.jar`. `gradle assemble` (or
+`gradle panelApiJar`) also writes `build/libs/KyuubiSoftAPI-panel-api-2.1.2.jar`,
 the compile-only jar for mods (see [Integrating your mod](#integrating-your-mod)).
 
-The manifest targets server `0.7.0`, i.e. `>=0.7.0 <0.8.0`. Build against the
-`HytaleServer.jar` of the server you run.
+The manifest targets `>=0.7.0 <0.9.0` (Hytale 0.7 and 0.8). The 0.8.0 server
+jar holds Java 25 class files, so compiling against it needs JDK 25 (the
+output still targets Java 21). Build against the `HytaleServer.jar` of the
+server you run.
 
 ## Integration with KyuubiSoft Panel
 

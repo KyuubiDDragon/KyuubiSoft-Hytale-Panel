@@ -166,3 +166,25 @@ describe('migrateLegacyWorldConfig', () => {
     expect(r.config).toEqual({ DaytimeDurationSeconds: 300 });
   });
 });
+
+describe('ChunkStorage (Hytale 0.8.0)', () => {
+  it('refuses Migration with RocksDb and warns about Migration alone', () => {
+    const blocked = parseWorldConfig({
+      ChunkStorage: { Type: 'Migration', Loaders: [{ Type: 'Hytale' }], Saver: { Type: 'RocksDb' } },
+    });
+    expect(blocked.ok).toBe(false);
+    expect(blocked.issues[0]).toMatch(/^ChunkStorage: a Migration provider/);
+
+    const deprecated = parseWorldConfig({
+      ChunkStorage: { Type: 'Migration', Loaders: [{ Type: 'Hytale' }], Saver: { Type: 'Hytale' } },
+    });
+    expect(deprecated.ok).toBe(true);
+    expect(deprecated.warnings[0]).toMatch(/deprecated since Hytale 0\.8\.0/);
+
+    expect(parseWorldConfig({ ChunkStorage: { Type: 'RocksDb' } })).toEqual({
+      ok: true,
+      issues: [],
+      warnings: [],
+    });
+  });
+});

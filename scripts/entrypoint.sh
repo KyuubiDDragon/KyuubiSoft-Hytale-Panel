@@ -740,7 +740,8 @@ echo "[INFO] Server files verified!"
 # ============================================================
 # Hytale 0.7 only enables its update checker (and `/update download` without
 # --force) when the parent of its working directory holds Assets.zip and a
-# start.sh launcher, like the official server package. /opt/hytale is the
+# start.sh launcher, like the official server package; 0.8 also requires the
+# server to run from that start.sh for automatic updates (see start-server.sh). /opt/hytale is the
 # container's own filesystem, so both are recreated on every start: a link to
 # the real Assets.zip and the start script, which applies staged updates
 # before each server start just like the official launcher.
@@ -832,4 +833,6 @@ echo "[INFO] Starting Hytale Server..."
 echo ""
 rm -f -- "$DOWNLOADER_OUT"
 # exec resets the stop trap to the default; start-server.sh sets its own at once.
-exec gosu hytale /opt/hytale/start-server.sh
+# Started as start.sh (the link to start-server.sh made above): Hytale 0.8
+# only auto-applies updates when its parent process runs ../start.sh.
+exec gosu hytale /opt/hytale/start.sh

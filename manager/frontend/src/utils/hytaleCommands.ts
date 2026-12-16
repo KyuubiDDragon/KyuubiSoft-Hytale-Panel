@@ -1,5 +1,5 @@
 /**
- * The Hytale 0.7 console commands the panel documents (help page, console
+ * The Hytale 0.8 console commands the panel documents (help page, console
  * command reference), with the syntax the server accepts and the console tier
  * the panel requires for each: 'plain' = console.execute, 'admin' =
  * console.execute.admin. The backend decides the tier
@@ -144,6 +144,18 @@ export const HYTALE_COMMANDS: CommandCategory[] = [
         key: 'update',
         tier: 'admin',
       },
+      {
+        command: '/update setup',
+        usage: '/update setup --mode <WHEN_EMPTY|SCHEDULED|DISABLED>',
+        key: 'updateSetup',
+        tier: 'admin',
+      },
+      {
+        command: '/workpool',
+        usage: '/workpool [threads|band|bucket|reset]',
+        key: 'workpool',
+        tier: 'admin',
+      },
       { command: '/auth status', usage: '/auth status', key: 'authStatus', tier: 'admin' },
       { command: '/stop', usage: '/stop', key: 'stop', tier: 'admin' },
     ],
@@ -161,6 +173,12 @@ export const HYTALE_COMMANDS: CommandCategory[] = [
       { command: '/world perf', usage: '/world perf', key: 'worldPerf', tier: 'plain' },
       { command: '/world add', usage: '/world add <name>', key: 'worldAdd', tier: 'admin' },
       { command: '/world load', usage: '/world load <name>', key: 'worldLoad', tier: 'admin' },
+      {
+        command: '/instances migrate',
+        usage: '/instances migrate [--upgrade]',
+        key: 'instancesMigrate',
+        tier: 'admin',
+      },
       {
         command: '/time set',
         usage: '/time set <dawn|midday|dusk|midnight>',

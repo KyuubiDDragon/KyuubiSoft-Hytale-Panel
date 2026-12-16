@@ -7,7 +7,9 @@
  *    archived as is; for a running one the panel first asks it to write all
  *    worlds (`/world save --all --confirm`) and waits for the confirmation.
  *    The server's native /backup additionally holds saving while it packs and
- *    is the better choice for a running server.
+ *    is the better choice for a running server, above all for RocksDB worlds
+ *    (the default for new worlds since Hytale 0.8.0), which keep writing
+ *    after the save: the result then carries a warning.
  *  - Every external tool runs through spawn with an argv array: no shell and
  *    no blocking of the event loop.
  *  - Naming: `manual_[<name>_]<ts>` for backups an operator asked for,
@@ -39,6 +41,7 @@ import {
   recoverInterruptedRestore,
 } from './restoreSwap.js';
 import { ensurePanelBackupDir } from './panelBackups.js';
+import { findRocksDbWorlds } from './rocksDbWorlds.js';
 
 // The manager's own data (panel.sqlite + config/users/servers JSON) lives here.
 const MANAGER_DATA_DIR = process.env.MANAGER_DATA_PATH || '/app/data';
@@ -480,9 +483,19 @@ export function createBackup(
     }
 
     publish('backup.started', { name: backupName, file: backupFile }, serverId);
+    let rocksDbWorlds: string[] = [];
     try {
       const flush = await flushWorldsIfRunning(serverId);
       if (flush.note) console.warn(`[Backup] ${backupName}: ${flush.note}`);
+      // RocksDB worlds (the default for new worlds since Hytale 0.8.0) keep
+      // writing after the save; see services/rocksDbWorlds.ts.
+      rocksDbWorlds = flush.running ? await findRocksDbWorlds(serverId) : [];
+      const rocksNote = rocksDbWorlds.length
+        ? `the world${rocksDbWorlds.length > 1 ? 's' : ''} ${rocksDbWorlds.join(', ')} ` +
+          'use RocksDB storage, which a backup of the running server can catch mid-write; ' +
+          'for a consistent copy use a native backup or stop the server first'
+        : undefined;
+      if (rocksNote) console.warn(`[Backup] ${backupName}: ${rocksNote}`);
       if (!(await archiveDataDir(paths.data, backupFile))) {
         throw new Error('The data directory is empty; nothing to back up.');
       }
@@ -491,7 +504,7 @@ export function createBackup(
         ? `it contains the symbolic link "${link}"; a restore refuses archives with links, ` +
           'so replace the link with the real folder'
         : undefined;
-      const warning = [flush.note, linkNote].filter(Boolean).join('; ') || undefined;
+      const warning = [flush.note, rocksNote, linkNote].filter(Boolean).join('; ') || undefined;
       if (linkNote) console.warn(`[Backup] ${backupName}: ${linkNote}`);
 
       const stat = fs.statSync(backupFile);
@@ -546,6 +559,16 @@ export function createBackup(
             ? ` (${Math.round(free / (1024 * 1024))} MB free on the backups volume)`
             : '';
         return { success: false, error: `Backup failed: not enough disk space${freeMb}.` };
+      }
+      // A RocksDB compaction replaced files while tar read them.
+      if (rocksDbWorlds.length && /tar failed/.test(msg)) {
+        return {
+          success: false,
+          error:
+            `Backup failed: ${msg}. The world${rocksDbWorlds.length > 1 ? 's' : ''} ` +
+            `${rocksDbWorlds.join(', ')} use RocksDB storage and changed while the panel read them. ` +
+            'Create a native backup instead (it pauses saving while it packs), or stop the server first.',
+        };
       }
       return { success: false, error: error instanceof Error ? error.message : 'Backup failed' };
     }

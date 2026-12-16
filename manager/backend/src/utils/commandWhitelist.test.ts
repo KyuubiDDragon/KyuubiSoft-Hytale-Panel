@@ -271,3 +271,14 @@ describe('commandWhitelist.isKnownCommandLine', () => {
     expect(isKnownCommandLine('/ who')).toBe(false);
   });
 });
+
+describe('Hytale 0.8.0 commands', () => {
+  it('knows /workpool as an admin command', () => {
+    const result = classifyCommand('/workpool threads', VANILLA_COMMANDS) as {
+      known: boolean;
+      tier?: string;
+    };
+    expect(result.known).toBe(true);
+    expect(result.tier).toBe('console.execute.admin');
+  });
+});

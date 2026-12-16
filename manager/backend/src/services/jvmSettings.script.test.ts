@@ -11,7 +11,12 @@ import { spawnSync } from 'child_process';
 import { existsSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { validateExtraJavaArgs, validateExtraServerArgs, ramToMb } from './jvmSettings.js';
+import {
+  validateExtraJavaArgs,
+  validateExtraServerArgs,
+  ramToMb,
+  usesNettyTransport,
+} from './jvmSettings.js';
 
 const SCRIPT = fileURLToPath(new URL('../../../../scripts/start-args.sh', import.meta.url));
 
@@ -30,7 +35,7 @@ function findBash(): string | null {
 
 const bash = existsSync(SCRIPT) ? findBash() : null;
 
-type Kind = 'java' | 'server' | 'ram';
+type Kind = 'java' | 'server' | 'ram' | 'netty';
 
 const RUNNER = `
 source "$1"
@@ -39,6 +44,7 @@ while IFS= read -r kind && IFS= read -r value; do
     java) check_panel_java_args "$value" >/dev/null && echo ok || echo refused ;;
     server) check_panel_server_args "$value" >/dev/null && echo ok || echo refused ;;
     ram) check_panel_ram "$value" >/dev/null && echo ok || echo refused ;;
+    netty) read -ra args <<< "$value"; panel_uses_netty_transport "\${args[@]}" && echo ok || echo refused ;;
   esac
 done
 `;
@@ -59,7 +65,9 @@ function panelVerdict(kind: Kind, value: string): string {
       ? validateExtraJavaArgs(value).ok
       : kind === 'server'
         ? validateExtraServerArgs(value).ok
-        : ramToMb(value) !== null;
+        : kind === 'netty'
+          ? usesNettyTransport(value)
+          : ramToMb(value) !== null;
   return ok ? 'ok' : 'refused';
 }
 
@@ -199,6 +207,19 @@ const SERVER_CASES = [
   '--hasOwnProperty x',
 ];
 
+const NETTY_CASES = [
+  '',
+  '--transport QUIC',
+  '--transport=QUIC',
+  '-t QUIC',
+  '-tQUIC',
+  '--transport QUICHE',
+  '-t QUICHE',
+  '--ignore-broken-mods --transport QUIC',
+  '--transport',
+  '--log QUIC',
+];
+
 const RAM_CASES = ['3G', '512m', '4096M', '1.5G', '3 G', '3G -javaagent:x', '', '123456M', 'G'];
 
 describe.skipIf(!bash)('start-args.sh agrees with the panel validation', () => {
@@ -206,6 +227,7 @@ describe.skipIf(!bash)('start-args.sh agrees with the panel validation', () => {
     ['java', JAVA_CASES],
     ['server', SERVER_CASES],
     ['ram', RAM_CASES],
+    ['netty', NETTY_CASES],
   ] as [Kind, string[]][])('%s arguments', (kind, values) => {
     const verdicts = scriptVerdicts(values.map((v) => [kind, v]));
     expect(verdicts).toHaveLength(values.length);

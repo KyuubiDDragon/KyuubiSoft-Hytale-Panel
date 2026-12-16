@@ -257,3 +257,21 @@ describe('normalizeBootCommands', () => {
     expect(normalizeBootCommands([1]).ok).toBe(false);
   });
 });
+
+describe('usesNettyTransport (Hytale 0.8.0 deprecation)', () => {
+  it('detects every spelling of --transport QUIC', async () => {
+    const { usesNettyTransport } = await import('./jvmSettings.js');
+    for (const args of ['--transport QUIC', '--transport=QUIC', '-t QUIC', '-tQUIC']) {
+      expect(usesNettyTransport(args)).toBe(true);
+    }
+    for (const args of [
+      '',
+      '--transport QUICHE',
+      '-t QUICHE',
+      '--log QUIC',
+      '--ignore-broken-mods',
+    ]) {
+      expect(usesNettyTransport(args)).toBe(false);
+    }
+  });
+});
