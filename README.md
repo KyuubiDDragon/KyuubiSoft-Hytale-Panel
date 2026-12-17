@@ -273,6 +273,12 @@ Router Port-Forwarding:
 - Protokoll: **UDP**
 - Port: **5520**
 
+Seit Hytale 0.8.0:
+- Der Server nutzt standardmäßig den **quiche**-Transport. `--transport QUIC` wählt den alten Netty-Transport, der veraltet ist und mit 0.9.0 wegfällt; das Panel warnt bei dieser Option.
+- Auf **Linux ARM64** gibt es keine quiche-Bibliothek; der Server fällt dort auf Netty zurück und schreibt eine Warnung ins Log.
+- Mit einem DNS-**SRV-Record** `_hytale._udp.<deine-domain>` (Ziel: Host und Port des Servers) können Spieler nur mit dem Hostnamen ohne Port beitreten.
+- Neue Welten speichern Chunks in **RocksDB**. Das Write-Ahead-Log ist auf 128 MB begrenzt; ändern lässt es sich in den Java-Argumenten mit `-Dhytale.rocksdb.max_total_wal_size=<Bytes>`. Für Backups eines laufenden Servers mit RocksDB-Welten nimm das native Backup (es pausiert das Speichern); das Panel-Backup warnt in diesem Fall.
+
 ### Host-Pfad und Inhalt
 
 Die Daten liegen als Bind-Mounts unter `HOST_DATA_PATH` (Standard `/opt/hytale`), nicht in Docker-Volumes. So kannst du sie direkt sichern oder auf ein NAS legen.
@@ -312,7 +318,7 @@ Die Server-Konsole bedienst du im Panel. Den Zugriff per `docker attach` beschre
 
 ### Updates
 
-Server-Updates erledigt das Panel (Seite „Updates“, auf Wunsch automatisch). Um einen frischen Server-Download zu erzwingen, stoppe den Container und leere den Server-Ordner:
+Server-Updates erledigt das Panel (Seite „Updates“, auf Wunsch automatisch). Seit Hytale 0.8.0 spielt der Server Updates nur dann automatisch ein, wenn er über ein Launcher-Skript (`start.sh`) läuft; der Container startet ihn deshalb über `/opt/hytale/start.sh`. Um einen frischen Server-Download zu erzwingen, stoppe den Container und leere den Server-Ordner:
 
 ```bash
 docker stop hytale
@@ -564,6 +570,12 @@ Router port forwarding:
 - Protocol: **UDP**
 - Port: **5520**
 
+Since Hytale 0.8.0:
+- The server uses the **quiche** transport by default. `--transport QUIC` selects the old Netty transport, which is deprecated and removed in 0.9.0; the panel warns about that option.
+- **Linux ARM64** has no quiche library; the server falls back to Netty there and logs a warning.
+- With a DNS **SRV record** `_hytale._udp.<your-domain>` (target: the server's host and port) players can join by hostname alone, without a port.
+- New worlds keep their chunks in **RocksDB**. Its write-ahead log is capped at 128 MB; change it in the Java arguments with `-Dhytale.rocksdb.max_total_wal_size=<bytes>`. To back up a running server with RocksDB worlds, use the native backup (it pauses saving); the panel backup warns in that case.
+
 ### Host path and contents
 
 Data lives in bind mounts under `HOST_DATA_PATH` (default `/opt/hytale`), not in Docker volumes. You can back it up directly or put it on a NAS.
@@ -603,7 +615,7 @@ You operate the server console in the panel. Access through `docker attach` is d
 
 ### Updates
 
-The panel handles server updates (page "Updates", automatically on request). To force a fresh server download, stop the container and empty the server folder:
+The panel handles server updates (page "Updates", automatically on request). Since Hytale 0.8.0 the server only applies updates automatically when it runs from a launcher script (`start.sh`), so the container starts it through `/opt/hytale/start.sh`. To force a fresh server download, stop the container and empty the server folder:
 
 ```bash
 docker stop hytale

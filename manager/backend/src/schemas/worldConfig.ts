@@ -1,5 +1,5 @@
 /**
- * Schema and editable fields of a Hytale 0.7 world config
+ * Schema and editable fields of a Hytale 0.7/0.8 world config
  * (universe/worlds/<name>/config.json).
  *
  * As with the server config, an error is only what keeps the server from
@@ -89,12 +89,40 @@ export function parseWorldConfig(raw: unknown): WorldConfigParseResult {
   const warnings = Object.keys(LEGACY_WORLD_KEYS)
     .filter((k) => k in raw)
     .map((k) => `${k}: not a world setting; the server reads ${LEGACY_WORLD_KEYS[k]}`);
+  const storage = chunkStorageCheck(raw.ChunkStorage);
+  if (storage.warning) warnings.push(storage.warning);
   const result = WorldConfigSchema.safeParse(raw);
-  if (result.success) return { ok: true, issues: [], warnings };
+  const issues = result.success
+    ? []
+    : result.error.issues.map((i) => `${i.path.join('.') || '<root>'}: ${i.message}`);
+  if (storage.issue) issues.push(storage.issue);
+  return { ok: issues.length === 0, issues, warnings };
+}
+
+function isType(provider: unknown, type: string): boolean {
+  return (
+    isJsonObject(provider) &&
+    typeof provider.Type === 'string' &&
+    provider.Type.toLowerCase() === type.toLowerCase()
+  );
+}
+
+/**
+ * Hytale 0.8.0 deprecated the `Migration` chunk storage provider, and a world
+ * whose Migration provider loads from or saves to RocksDb refuses to start.
+ */
+function chunkStorageCheck(storage: unknown): { issue?: string; warning?: string } {
+  if (!isType(storage, 'Migration') || !isJsonObject(storage)) return {};
+  const loaders = Array.isArray(storage.Loaders) ? storage.Loaders : [];
+  if ([...loaders, storage.Saver].some((p) => isType(p, 'RocksDb'))) {
+    return {
+      issue:
+        'ChunkStorage: a Migration provider with a RocksDb loader or saver keeps the world from starting since Hytale 0.8.0; set ChunkStorage.Type to RocksDb instead',
+    };
+  }
   return {
-    ok: false,
-    issues: result.error.issues.map((i) => `${i.path.join('.') || '<root>'}: ${i.message}`),
-    warnings,
+    warning:
+      'ChunkStorage: the Migration provider is deprecated since Hytale 0.8.0; use /instances migrate or set the target storage directly',
   };
 }
 

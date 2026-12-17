@@ -4,6 +4,38 @@ All notable changes to the Hytale Server Manager will be documented in this file
 
 ## [Unreleased]
 
+### Hytale 0.8.0
+
+Checked against the 0.8.0 patch notes and the 0.8.0 `HytaleServer.jar`
+(`--help`, command registry, config classes). Start options are unchanged.
+
+- **KyuubiSoft API 2.1.2:** the manifest declared `ServerVersion` `0.7.0`,
+  which a 0.8.0 server reports as incompatible. It now targets
+  `>=0.7.0 <0.9.0`; built against 0.8.0, no removed API was used.
+- **Automatic updates:** 0.8.0 only auto-applies updates when the server runs
+  from a launcher `start.sh`. The container now starts the server through
+  `/opt/hytale/start.sh` and the start script carries the launcher version
+  line, so `Update.AutoApplyMode` (WhenEmpty/Scheduled) works again and
+  `/update setup` leaves the script in place.
+- **Mods from CurseForge:** installs and the update check only take files
+  tagged for the server's `major.minor` game version (like the game's own mod
+  browser since 0.8.0). Without a known server version every file counts as
+  before; a specific file can still be picked by hand.
+- **Transport:** quiche is the default; `--transport QUIC` (Netty) is
+  deprecated and removed in 0.9.0. The settings page and the start script warn
+  about it.
+- **Backups:** new worlds use RocksDB storage. A panel backup of a running
+  server with RocksDB worlds now warns that the native backup gives a
+  consistent copy, and explains a tar failure caused by RocksDB writing.
+- **Config checks:** `Scheduler.MaxThreads` and the `WorkPool` section are
+  validated; values the server would replace give a warning, as do the
+  removed `*PriorityConcurrency` generator settings. A world whose
+  `Migration` chunk storage uses RocksDb (refused by 0.8.0) is reported as an
+  error, `Migration` alone as deprecated.
+- **Commands:** `/workpool` is known (admin tier); the command reference lists
+  `/update setup`, `/workpool` and `/instances migrate`.
+- **Docs:** ARM64 Netty fallback, `_hytale._udp` SRV record, RocksDB WAL size.
+
 ## [3.0.0] - 2026-10-29 - Security, Hytale 0.7, multiple servers, KyuubiSoft API 2.1, new interface & operator features
 
 Everything since `3.0.0-alpha`. A first 3.0.0 entry was written on 2026-06-01

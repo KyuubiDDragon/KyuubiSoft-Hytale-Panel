@@ -164,3 +164,25 @@ describe('migrateLegacyServerConfig', () => {
     expect(migrateLegacyServerConfig([1])).toBeNull();
   });
 });
+
+describe('Hytale 0.8.0 worker settings', () => {
+  it('accepts Scheduler and WorkPool and warns about values the server replaces', () => {
+    const result = parseHytaleConfig({
+      Scheduler: { MaxThreads: 0 },
+      WorkPool: { MaxThreads: 4, BandShares: { Low: 2, Fast: 0.5 }, BucketWeights: { a: 1 } },
+      Plugins: { HytaleGenerator: { LowPriorityConcurrency: 2 } },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.warnings).toEqual([
+      'Scheduler.MaxThreads: must be 1-256; the server uses its default',
+      'WorkPool.BandShares.Low: must be 0.01-1; the server uses its default',
+      'WorkPool.BandShares.Fast: not a band (Urgent, High, Normal, Low)',
+      'Plugins.HytaleGenerator.LowPriorityConcurrency: removed in Hytale 0.8.0 and ignored; use WorkPool or ConcurrencyOverride instead',
+    ]);
+  });
+
+  it('refuses a WorkPool with the wrong types (the server would not start)', () => {
+    expect(parseHytaleConfig({ WorkPool: { MaxThreads: 'four' } }).ok).toBe(false);
+    expect(parseHytaleConfig({ Scheduler: { MaxThreads: 1.5 } }).ok).toBe(false);
+  });
+});

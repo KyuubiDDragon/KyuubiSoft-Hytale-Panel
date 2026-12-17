@@ -35,7 +35,7 @@ const __dirname = path.dirname(__filename);
 
 // Plugin version (should match the built JAR version in
 // manager/backend/assets/plugins/ and plugins/kyuubisoft-api/build.gradle).
-export const PLUGIN_VERSION = '2.1.1';
+export const PLUGIN_VERSION = '2.1.2';
 // The plugin listens on this port inside every game container. Kept exported
 // for callers that read the constant directly; per-server callers use
 // `resolvePluginEndpoint(serverId)`.

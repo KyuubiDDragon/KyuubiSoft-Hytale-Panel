@@ -243,3 +243,21 @@ check_panel_server_args() {
     done
     return 0
 }
+
+# Does the argument list select the Netty transport ("--transport QUIC",
+# "--transport=QUIC", "-t QUIC", "-tQUIC")? Deprecated since Hytale 0.8.0.
+# Keep in line with usesNettyTransport in jvmSettings.ts.
+panel_uses_netty_transport() {
+    local LC_ALL=C value
+    while [ "$#" -gt 0 ]; do
+        value=""
+        case "$1" in
+            --transport=*) value="${1#--transport=}" ;;
+            --transport | -t) shift; value="${1:-}" ;;
+            -t?*) value="${1#-t}" ;;
+        esac
+        [ "$value" = "QUIC" ] && return 0
+        [ "$#" -gt 0 ] && shift
+    done
+    return 1
+}

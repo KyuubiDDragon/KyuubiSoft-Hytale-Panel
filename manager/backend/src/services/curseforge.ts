@@ -16,6 +16,7 @@ import { readRegularFile, replaceFileContent } from '../utils/noFollowFs.js';
 import { MAX_SERVER_FILE_BYTES } from '../utils/serverFiles.js';
 import { outboundErrorMessage, safeDownload, type ExpectedFile } from '../utils/safeFetch.js';
 import { removeReplacedFile } from '../utils/replacedFile.js';
+import { getServerVersion } from './modCompat.js';
 
 // Security: Regex pattern for validating mod IDs (CurseForge uses numeric IDs)
 const MOD_ID_PATTERN = /^\d{1,10}$/;
@@ -696,6 +697,71 @@ export async function getCategories(gameId?: number): Promise<CurseForgeCategory
   return null;
 }
 
+// ---------- game version of a file (Hytale 0.8.0) ----------
+
+/** "0.8" for "0.8.0", "v0.8", "0.8.0-pre1"; null when there is no major.minor. */
+export function majorMinor(version: string | null | undefined): string | null {
+  if (typeof version !== 'string') return null;
+  const m = /^v?(\d+)\.(\d+)/i.exec(version.trim());
+  return m ? `${Number(m[1])}.${Number(m[2])}` : null;
+}
+
+/** Is the file tagged on CurseForge for the server's major.minor game version? */
+export function fileMatchesServer(
+  file: Pick<CurseForgeFile, 'gameVersions'>,
+  server: string,
+): boolean {
+  return (file.gameVersions ?? []).some((gv) => majorMinor(gv) === server);
+}
+
+/**
+ * The file to install or update to. Since Hytale 0.8.0 the game's own mod
+ * browser only takes files tagged with the client's major.minor game version
+ * and never counts untagged files as the latest; the panel does the same once
+ * it knows the server version, so a mod built for 0.7 does not land on a 0.8
+ * server. Without a known server version every file counts (as before).
+ * Files are expected newest first; releases win over betas and alphas, and
+ * no file is less stable than `maxReleaseType`.
+ */
+export function pickFileForServer(
+  files: readonly CurseForgeFile[],
+  serverVersion: string | null,
+  maxReleaseType: number = 3,
+): CurseForgeFile | null {
+  const server = majorMinor(serverVersion);
+  const usable = files.filter(
+    (f) =>
+      f.isAvailable !== false &&
+      f.releaseType <= maxReleaseType &&
+      (server === null || fileMatchesServer(f, server)),
+  );
+  return usable.find((f) => f.releaseType === 1) ?? usable[0] ?? null;
+}
+
+/** Newest first, like the CurseForge file list. */
+function newestFirst(files: readonly CurseForgeFile[]): CurseForgeFile[] {
+  return [...files].sort((a, b) => Date.parse(b.fileDate) - Date.parse(a.fileDate));
+}
+
+/**
+ * Newest file of the mod for the server version: the mod's latestFiles first,
+ * then (when none of them is tagged for it) its full file list.
+ */
+async function latestFileForServer(
+  mod: Pick<CurseForgeMod, 'id' | 'latestFiles'>,
+  serverVersion: string | null,
+  maxReleaseType = 3,
+): Promise<CurseForgeFile | null> {
+  const fromLatest = pickFileForServer(
+    newestFirst(mod.latestFiles ?? []),
+    serverVersion,
+    maxReleaseType,
+  );
+  if (fromLatest) return fromLatest;
+  const files = await getModFiles(mod.id);
+  return files ? pickFileForServer(newestFirst(files), serverVersion, maxReleaseType) : null;
+}
+
 /**
  * Install a mod from CurseForge
  */
@@ -740,19 +806,19 @@ export async function installModFromCurseForge(
       return { success: false, error: `File ${fileId} not found` };
     }
   } else {
-    // Get the main/latest file
-    if (mod.latestFiles && mod.latestFiles.length > 0) {
-      // Prefer release versions
-      file = mod.latestFiles.find((f) => f.releaseType === 1) || mod.latestFiles[0];
-    }
-
+    // The newest file tagged for this server's game version, releases first.
+    const serverVersion = await getServerVersion(server);
+    file = await latestFileForServer(mod, serverVersion);
     if (!file) {
-      // Fetch files separately
-      const files = await getModFiles(modId);
-      if (!files || files.length === 0) {
-        return { success: false, error: 'No files available for this mod' };
-      }
-      file = files.find((f) => f.releaseType === 1) || files[0];
+      const gameVersion = majorMinor(serverVersion);
+      return {
+        success: false,
+        error: gameVersion
+          ? `No file of this mod is tagged for Hytale ${gameVersion} on CurseForge. Pick a file manually if you know it works.`
+          : 'No files available for this mod',
+        modName: mod.name,
+        modId: mod.id,
+      };
     }
   }
 
@@ -935,6 +1001,7 @@ export async function checkForUpdates(server: ServerContext): Promise<
   }>
 > {
   const installed = await getInstalledCurseForgeInfo(server);
+  const serverVersion = await getServerVersion(server);
   const updates: Array<{
     modId: number;
     modName: string;
@@ -950,8 +1017,9 @@ export async function checkForUpdates(server: ServerContext): Promise<
     const mod = await getModDetails(info.modId);
     if (!mod) continue;
 
-    // Find the latest file matching the same release type or better
-    const latestFile = mod.latestFiles?.find((f) => f.releaseType <= info.releaseType);
+    // The newest file of the same release type or better that is tagged for
+    // this server's game version (see pickFileForServer).
+    const latestFile = await latestFileForServer(mod, serverVersion, info.releaseType);
 
     if (latestFile && latestFile.id !== info.fileId) {
       updates.push({

@@ -80,6 +80,12 @@ const jvmForm = ref({
   nativeBackupArchiveMaxCount: 5,
 })
 
+// Hytale 0.8.0 starts on quiche; "--transport QUIC" picks the deprecated Netty
+// transport, which 0.9.0 removes (same rule as usesNettyTransport in the backend).
+const usesNettyTransport = computed(() =>
+  /(?:^|[ \t])(?:--transport(?:=|[ \t]+)|-t[ \t]*)QUIC(?:[ \t]|$)/.test(jvmForm.value.extraServerArgs),
+)
+
 // Integration API keys (CurseForge / Modtale / StackMart)
 const canEditIntegrations = computed(() => authStore.hasPermission('settings.edit'))
 const integrations = ref<IntegrationsStatus | null>(null)
@@ -1417,6 +1423,9 @@ onUnmounted(() => {
           <p class="text-xs text-ink-subtle">{{ t('settings.jvm.extraServerArgsHint') }}</p>
           <p v-if="jvmData.invalid?.extraServerArgs" class="text-xs text-status-warning">
             {{ t('settings.jvm.storedInvalid', { error: jvmData.invalid.extraServerArgs }) }}
+          </p>
+          <p v-if="usesNettyTransport" class="text-xs text-status-warning">
+            {{ t('settings.jvm.nettyTransportDeprecated') }}
           </p>
         </div>
 

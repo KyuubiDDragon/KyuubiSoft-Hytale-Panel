@@ -5,7 +5,7 @@
  * plugin exports every registered command (vanilla and mods, with aliases and
  * subcommands, see services/commandRegistry.ts). When that list is not
  * available (plugin missing, server never ran with it) the vanilla commands of
- * Hytale 0.7.3 below stand in for it. A command that is in neither is refused.
+ * Hytale 0.7.3 below (plus /workpool from 0.8.0) stand in for it. A command that is in neither is refused.
  *
  * The permission tier is a fixed panel policy on top of that list: a short set
  * of informational, announcement and time/weather commands needs
@@ -166,6 +166,8 @@ const VANILLA_TREES: CommandShape[] = [
     cmd('remove'),
     cmd('status'),
   ]),
+  // New in 0.8.0: the shared background worker pool.
+  cmd('workpool', [cmd('band'), cmd('bucket'), cmd('reset'), cmd('threads')]),
   cmd('world|worlds', [
     cmd('add'),
     cmd('config', [cmd('pausetime'), cmd('pvp'), cmd('seed'), cmd('setspawn', [cmd('default')])]),
@@ -183,7 +185,8 @@ const VANILLA_TREES: CommandShape[] = [
   ]),
 ];
 
-// The other root commands of a vanilla 0.7.3 server ("name|alias|…").
+// The other root commands of a vanilla 0.7.3 server ("name|alias|…"); 0.8.0
+// added /workpool (above).
 const VANILLA_ROOTS = `
   abilities ambience|ambiance|ambient assets audio backup ban beam bindings block|blocks
   blockanimspeed blockselect blockset blockspawner buildertoolslegend camshake checkpoint
@@ -212,7 +215,7 @@ const VANILLA_ROOTS = `
 `;
 
 /**
- * The commands of a vanilla Hytale 0.7.3 server, read from its registry.
+ * The commands of a vanilla Hytale 0.7.3 server, read from its registry, plus 0.8.0 additions.
  * Used when the server's own list is not available.
  */
 export const VANILLA_COMMANDS: readonly CommandShape[] = [
